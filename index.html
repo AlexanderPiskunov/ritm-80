@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>РИТМ-80 — Автоматический ритмический комплекс</title>
+<style>
+:root{
+  --case:#55594f;--case-hi:#77796b;--case-dark:#252a25;--panel:#343a33;
+  --ink:#e0d8bd;--muted:#b8b59f;--green:#9bc47a;--red:#e34c32;
+  --amber:#e5a84c;--screen:#07150e;--line:#294a32;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;min-height:100vh;padding:22px;background:#171b19;color:var(--ink);
+  font-family:"Courier New",monospace;display:flex;justify-content:center;align-items:flex-start;
+}
+.device{
+  width:1120px;max-width:100%;padding:22px;
+  background:linear-gradient(145deg,#77796e,#41463e 42%,#55594f);
+  border:5px solid #252923;border-radius:12px;
+  box-shadow:0 20px 60px #000,inset 0 2px 5px #aaa;
+}
+.header{display:flex;justify-content:space-between;align-items:center;gap:15px;
+  border-bottom:2px solid #292d27;padding-bottom:14px;margin-bottom:17px}
+h1{font-size:clamp(20px,3vw,29px);letter-spacing:5px;color:#e5dec4;margin:0 0 5px}
+.subtitle{font-size:11px;letter-spacing:2px;color:#c7c1a8}
+.serial{text-align:right;font-size:11px;line-height:1.7;color:#c4c0a9;white-space:nowrap}
+.topline{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:13px;font-size:10px;color:#c7c1a8;letter-spacing:1px}
+.lamp{display:inline-block;width:9px;height:9px;border-radius:50%;background:#54251d;
+  box-shadow:inset 0 0 3px #000;margin-right:7px;vertical-align:middle}
+.lamp.on{background:var(--red);box-shadow:0 0 9px var(--red)}
+.readout{
+  background:var(--screen);border:9px solid #292e29;border-radius:10px;padding:13px 15px;
+  box-shadow:inset 0 0 24px #000,0 3px 8px #222;margin-bottom:14px;
+}
+.readout-head{display:flex;justify-content:space-between;gap:10px;align-items:center;
+  color:#78a77c;font-size:10px;letter-spacing:1px;margin-bottom:10px}
+.meters{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.meter{border:1px solid #23402b;padding:8px 10px;min-width:0}
+.meter small{display:block;color:#64906c;font-size:9px;letter-spacing:1px;margin-bottom:5px}
+.meter strong{font-size:clamp(16px,2.5vw,25px);font-weight:normal;color:#a8e29a;text-shadow:0 0 9px #54b86a}
+.meter span{font-size:10px;color:#78a77c;margin-left:4px}
+.panel{background:linear-gradient(145deg,#3d433b,#30352f);padding:13px;border:1px solid #252a24;
+  border-radius:4px;box-shadow:inset 0 1px 3px #858879}
+.panel h2{font-size:11px;letter-spacing:2px;color:#e0d4ae;border-bottom:1px solid #64685a;
+  padding-bottom:8px;margin:0 0 12px}
+.sequencer{margin-bottom:13px}
+.seq-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.seq-head h2{flex:1;margin-bottom:10px}
+.step-legend{font-size:9px;color:#a9aa93;margin-bottom:10px}
+.steps-wrap{overflow-x:auto;padding-bottom:4px}
+.step-grid{min-width:660px;display:grid;grid-template-columns:115px repeat(16,minmax(25px,1fr));gap:5px;align-items:center}
+.step-number{font-size:9px;text-align:center;color:#8e9b81;padding-bottom:4px}
+.step-number.bar{color:#e2c47d}
+.track-name{font-size:10px;letter-spacing:.5px;color:#ded8c0;white-space:nowrap;display:flex;align-items:center;gap:7px}
+.track-dot{width:7px;height:7px;border-radius:50%;background:#777d69;flex:none}
+.track-dot.kick{background:#bd7350}.track-dot.snare{background:#c9b078}.track-dot.hat{background:#a6bd83}
+.step{height:30px;border:1px solid #697061;border-radius:2px;background:#20251f;cursor:pointer;
+  padding:0;position:relative;box-shadow:inset 0 1px 2px #111;transition:background .08s,border-color .08s}
+.step:nth-child(4n+2){border-left:2px solid #8a8b76}
+.step.active{background:#a1b77a;border-color:#d3d9a1;box-shadow:0 0 7px #9dbb72,inset 0 0 5px #e6efbd}
+.step.playing{outline:2px solid var(--amber);outline-offset:1px;z-index:1}
+.step.active.playing{background:#f0bd5c;box-shadow:0 0 12px #f0ad3c}
+.step:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #f0c36d;outline-offset:2px}
+.controls{display:grid;grid-template-columns:1.1fr 1.1fr 1fr 1fr;gap:12px}
+label{display:block;font-size:10px;color:#d0cbb3;margin:10px 0 5px;letter-spacing:.5px}
+input[type=range]{width:100%;accent-color:#c49c50;cursor:pointer}
+.value{float:right;color:#e8c879}
+select,button{background:#252923;color:#d4d0b9;border:1px solid #77796b;padding:9px;
+  font-family:inherit;font-size:11px;letter-spacing:.5px}
+select{width:100%}button{cursor:pointer;transition:filter .1s,transform .1s}
+button:hover{filter:brightness(1.2)}button:active{transform:translateY(1px);background:#66734e}
+button.primary{background:#5b342b;border-color:#a45a43;color:#ffe0bd}
+button.green{background:#394c32;border-color:#81956b}
+.transport{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+.transport button{min-height:38px}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:8px}
+.actions button{font-size:9px;padding:8px 4px}
+.status{font-size:9px;color:#b5b39e;line-height:1.9;margin-top:12px;border-top:1px solid #596052;padding-top:8px}
+.status strong{color:#e2c47d;font-weight:normal}
+.footer{margin-top:16px;border-top:2px solid #292d27;padding-top:12px;display:flex;
+  justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:9px;color:#bdb9a2;letter-spacing:.5px}
+.note{font-size:9px;color:#a7a48e;line-height:1.5;margin-top:10px}
+@media(max-width:850px){.controls{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){
+ body{padding:7px}.device{padding:12px;border-width:3px}
+ .header{align-items:flex-start}.serial{font-size:9px}
+ .subtitle{font-size:9px;letter-spacing:1px}
+ .meters{grid-template-columns:repeat(2,1fr)}
+ .controls{grid-template-columns:1fr}
+ .readout{padding:10px;border-width:6px}
+ .footer{font-size:8px}
+}
+</style>
+</head>
+<body>
+<main class="device">
+  <header class="header">
+    <div>
+      <h1>РИТМ-80</h1>
+      <div class="subtitle">АВТОМАТИЧЕСКИЙ РИТМИЧЕСКИЙ КОМПЛЕКС</div>
+    </div>
+    <div class="serial">СССР · НИИ-80<br>ПРИБОР № 00843<br>КЛАСС: ЭЛЕКТРОННЫЙ</div>
+  </header>
+
+  <div class="topline">
+    <span><i class="lamp" id="powerLamp"></i><span id="powerText">ПИТАНИЕ ОТКЛЮЧЕНО</span></span>
+    <span>СЕТЬ: 220V / 50HZ</span>
+    <span>РЕЖИМ: АВТОМАТ</span>
+  </div>
+
+  <section class="readout">
+    <div class="readout-head"><span>ЦИФРОВОЙ БЛОК КОНТРОЛЯ</span><span>ИНДИКАЦИЯ / КАНАЛ 1–6</span></div>
+    <div class="meters">
+      <div class="meter"><small>ТЕМП / BPM</small><strong id="bpmRead">120</strong><span>УД/МИН</span></div>
+      <div class="meter"><small>ТАКТ</small><strong id="barRead">01</strong><span id="beatRead">/ 01</span></div>
+      <div class="meter"><small>АКТИВНЫЙ ШАГ</small><strong id="stepRead">— —</strong><span>/ 16</span></div>
+      <div class="meter"><small>СОСТОЯНИЕ</small><strong id="stateRead">STOP</strong></div>
+    </div>
+  </section>
+
+  <section class="panel sequencer">
+    <div class="seq-head"><h2>ПРОГРАММАТОР РИТМА / 16 ШАГОВ</h2><span class="step-legend">■ АКТИВЕН &nbsp; □ НЕАКТИВЕН &nbsp; ▸ ТЕКУЩИЙ</span></div>
+    <div class="steps-wrap"><div class="step-grid" id="stepGrid"></div></div>
+  </section>
+
+  <section class="controls">
+    <div class="panel">
+      <h2>ПАРАМЕТРЫ ТАКТОВОГО ГЕНЕРАТОРА</h2>
+      <label>ТЕМП <span class="value" id="tempoVal">120 BPM</span></label>
+      <input id="tempo" type="range" min="50" max="200" value="120">
+      <label>СМЕЩЕНИЕ / SWING <span class="value" id="swingVal">0%</span></label>
+      <input id="swing" type="range" min="0" max="65" value="0">
+      <label>УРОВЕНЬ МАСТЕР <span class="value" id="masterVal">75%</span></label>
+      <input id="master" type="range" min="0" max="100" value="75">
+      <label>АКЦЕНТ <span class="value" id="accentVal">35%</span></label>
+      <input id="accent" type="range" min="0" max="100" value="35">
+    </div>
+
+    <div class="panel">
+      <h2>ФОРМИРОВАТЕЛЬ ИМПУЛЬСОВ</h2>
+      <label>ХАРАКТЕР БАС-БАРАБАНА</label>
+      <select id="kickTone"><option value="deep">ГЛУБОКИЙ</option><option value="hard">ЖЁСТКИЙ</option><option value="soft">МЯГКИЙ</option></select>
+      <label>ШУМ МАЛОГО БАРАБАНА</label>
+      <input id="snareNoise" type="range" min="0" max="100" value="65">
+      <label>ДЛИТЕЛЬНОСТЬ ХАЙ-ХЭТА</label>
+      <input id="hatLength" type="range" min="20" max="180" value="55">
+      <label>ОБЩИЙ ТОН</label>
+      <input id="tone" type="range" min="0" max="100" value="50">
+      <div class="note">ЗВУКОВЫЕ КАНАЛЫ: 6<br>СИНТЕЗ: АНАЛОГОВОЕ МОДЕЛИРОВАНИЕ</div>
+    </div>
+
+    <div class="panel">
+      <h2>УПРАВЛЕНИЕ</h2>
+      <div class="transport">
+        <button class="primary" id="startBtn">▶ ПУСК</button>
+        <button id="stopBtn">■ СТОП</button>
+      </div>
+      <div class="actions">
+        <button id="clearBtn">СБРОС</button>
+        <button id="randomBtn">СЛУЧАЙНЫЙ</button>
+        <button id="demoBtn">ДЕМО-РИТМ</button>
+        <button id="saveBtn">ЗАПИСАТЬ</button>
+        <button id="loadBtn">ЗАГРУЗИТЬ</button>
+        <button id="tapBtn">TAP TEMPO</button>
+      </div>
+      <div class="status">
+        <div>ГЕНЕРАТОР: <strong id="genStatus">ОЖИДАНИЕ</strong></div>
+        <div>СИНХРОНИЗАЦИЯ: <strong>ВНУТРЕННЯЯ</strong></div>
+        <div>ПАМЯТЬ: <strong id="memoryStatus">ГОТОВА</strong></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>РУЧНОЙ ЗАПУСК КАНАЛОВ</h2>
+      <div class="actions" style="grid-template-columns:1fr 1fr">
+        <button data-hit="kick">БАС-БАРАБАН</button>
+        <button data-hit="snare">МАЛЫЙ</button>
+        <button data-hit="hat">ЗАКР. ХАЙ-ХЭТ</button>
+        <button data-hit="openhat">ОТКР. ХАЙ-ХЭТ</button>
+        <button data-hit="clap">ХЛОПОК</button>
+        <button data-hit="tom">ТОМ</button>
+      </div>
+      <div class="note">НАЖМИТЕ КНОПКУ ДЛЯ ПРОВЕРКИ ЗВУКОВОГО КАНАЛА.</div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <span>ГОСТ 80-2026</span><span>ЛАБОРАТОРИЯ ЭЛЕКТРОАКУСТИКИ</span>
+    <span>НЕ ДЛЯ БЫТОВОГО ИСПОЛЬЗОВАНИЯ</span><span>СДЕЛАНО В СССР</span>
+  </footer>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const tracks = [
+    {id:"kick",name:"БАС-БАРАБАН",dot:"kick"},
+    {id:"snare",name:"МАЛЫЙ БАРАБАН",dot:"snare"},
+    {id:"hat",name:"ЗАКРЫТЫЙ ХАЙ-ХЭТ",dot:"hat"},
+    {id:"openhat",name:"ОТКРЫТЫЙ ХАЙ-ХЭТ",dot:"hat"},
+    {id:"clap",name:"ХЛОПОК",dot:"snare"},
+    {id:"tom",name:"ТОМ",dot:"kick"}
+  ];
+  let pattern = Object.fromEntries(tracks.map(t => [t.id, Array(16).fill(false)]));
+  let audio = null, masterGain = null, noiseBuffer = null;
+  let playing = false, currentStep = -1, timer = null, nextTime = 0, stepCount = 0;
+  let tapTimes = [];
+  const lookahead = 25, scheduleAhead = 0.12;
+
+  const presets = {
+    kick:[0,4,8,12], snare:[4,12], hat:[0,2,4,6,8,10,12,14],
+    openhat:[7,15], clap:[], tom:[11,15]
+  };
+  Object.entries(presets).forEach(([id,steps]) => steps.forEach(s => pattern[id][s] = true));
+
+  function buildGrid(){
+    const grid = $("stepGrid");
+    grid.innerHTML = "";
+    const corner = document.createElement("div");
+    corner.className = "step-number"; corner.textContent = "КАНАЛ"; grid.appendChild(corner);
+    for(let i=0;i<16;i++){
+      const n = document.createElement("div");
+      n.className = "step-number" + (i%4===0 ? " bar" : "");
+      n.textContent = String(i+1).padStart(2,"0"); grid.appendChild(n);
+    }
+    tracks.forEach(track => {
+      const name = document.createElement("div");
+      name.className = "track-name";
+      const dot = document.createElement("i"); dot.className = "track-dot " + track.dot;
+      name.append(dot, document.createTextNode(track.name)); grid.appendChild(name);
+      for(let i=0;i<16;i++){
+        const b = document.createElement("button");
+        b.className = "step"; b.type = "button";
+        b.setAttribute("aria-label", `${track.name}, шаг ${i+1}`);
+        b.dataset.track = track.id; b.dataset.step = i;
+        b.classList.toggle("active", pattern[track.id][i]);
+        b.addEventListener("click", () => {
+          pattern[track.id][i] = !pattern[track.id][i];
+          b.classList.toggle("active", pattern[track.id][i]);
+          ensureAudio();
+          if(pattern[track.id][i]) hit(track.id, audio.currentTime, .8);
+        });
+        grid.appendChild(b);
+      }
+    });
+  }
+
+  function ensureAudio(){
+    if(audio) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC){ alert("Ваш браузер не поддерживает Web Audio API."); return; }
+    audio = new AC();
+    masterGain = audio.createGain();
+    masterGain.gain.value = +$("master").value/100 * .72;
+    masterGain.connect(audio.destination);
+    const length = audio.sampleRate * 2;
+    noiseBuffer = audio.createBuffer(1,length,audio.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for(let i=0;i<length;i++) data[i] = Math.random()*2-1;
+  }
+
+  function voiceGain(time, level, duration, attack=.002){
+    const g = audio.createGain();
+    g.gain.setValueAtTime(.0001,time);
+    g.gain.linearRampToValueAtTime(Math.max(.0001,level),time+attack);
+    g.gain.exponentialRampToValueAtTime(.0001,time+duration);
+    g.connect(masterGain);
+    return g;
+  }
+  function osc(type,freq,time,duration,level, endFreq=null){
+    const o = audio.createOscillator(), g = voiceGain(time,level,duration);
+    o.type=type; o.frequency.setValueAtTime(freq,time);
+    if(endFreq) o.frequency.exponentialRampToValueAtTime(endFreq,time+duration);
+    o.connect(g); o.start(time); o.stop(time+duration+.03);
+  }
+  function noise(time,duration,level,filterType="highpass",frequency=5000){
+    const src=audio.createBufferSource(), f=audio.createBiquadFilter(), g=voiceGain(time,level,duration);
+    src.buffer=noiseBuffer; f.type=filterType; f.frequency.value=frequency;
+    src.connect(f); f.connect(g); src.start(time); src.stop(time+duration+.03);
+  }
+  function hit(id,time,velocity=1){
+    if(!audio) return;
+    const tone = +$("tone").value/100;
+    const accent = +$("accent").value/100;
+    const level = Math.max(.03, +$("master").value/100) * velocity;
+    switch(id){
+      case "kick":{
+        const mode=$("kickTone").value;
+        const start=mode==="deep"?145:mode==="hard"?190:115;
+        const end=mode==="deep"?39:mode==="hard"?58:48;
+        osc("sine",start,time,.48,level*.95,end);
+        osc("triangle",start*1.5,time,.035,level*.14);
+        break;
+      }
+      case "snare":{
+        const n=+$("snareNoise").value/100;
+        noise(time,.19,level*(.22+n*.48),"highpass",1400+tone*1800);
+        osc("triangle",185+tone*45,time,.13,level*.28,105);
+        break;
+      }
+      case "hat":
+        noise(time,+$("hatLength").value/1000,level*.24,"highpass",6500+tone*2500); break;
+      case "openhat":
+        noise(time,.34,level*.2,"highpass",6000+tone*3000); break;
+      case "clap":
+        [0,.018,.036,.055].forEach((offset,i)=>noise(time+offset,.055,level*(i===3?.22:.18),"bandpass",1150));
+        break;
+      case "tom":
+        osc("sine",210,time,.3,level*.62,85);
+        osc("triangle",320,time,.07,level*.12,150);
+        break;
+    }
+  }
+
+  function stepDuration(){ return 60/(+$("tempo").value)/4; }
+  function scheduleStep(step,time){
+    tracks.forEach((track,index)=>{
+      if(pattern[track.id][step]){
+        const accent = step%4===0 ? 1 + (+$("accent").value/100)*.65 : 1;
+        hit(track.id,time,accent);
+      }
+    });
+    const delay = Math.max(0,(time-audio.currentTime)*1000);
+    setTimeout(() => {
+      if(!playing) return;
+      currentStep=step;
+      $("stepRead").textContent=String(step+1).padStart(2,"0");
+      $("barRead").textContent=String(Math.floor(stepCount/16)+1).padStart(2,"0");
+      $("beatRead").textContent="/ "+(Math.floor(step/4)+1);
+      $("stateRead").textContent="RUN";
+      document.querySelectorAll(".step.playing").forEach(el=>el.classList.remove("playing"));
+      document.querySelectorAll(`.step[data-step="${step}"]`).forEach(el=>el.classList.add("playing"));
+    },delay);
+  }
+  function scheduler(){
+    while(nextTime < audio.currentTime + scheduleAhead){
+      const swing = +$("swing").value/100;
+      const duration=stepDuration();
+      const shifted = nextTime + (stepCount%2 ? duration*swing*.48 : 0);
+      scheduleStep(currentStep<0 ? 0 : (stepCount%16), shifted);
+      stepCount++;
+      nextTime += duration;
+    }
+  }
+  async function start(){
+    ensureAudio(); if(!audio) return;
+    await audio.resume();
+    if(playing) return;
+    playing=true; currentStep=-1; stepCount=0; nextTime=audio.currentTime+.05;
+    $("powerLamp").classList.add("on"); $("powerText").textContent="ПИТАНИЕ ВКЛЮЧЕНО";
+    $("stateRead").textContent="RUN"; $("genStatus").textContent="РАБОТАЕТ";
+    $("startBtn").classList.add("green");
+    scheduler(); timer=setInterval(scheduler,lookahead);
+  }
+  function stop(){
+    playing=false; clearInterval(timer); timer=null;
+    currentStep=-1;
+    document.querySelectorAll(".step.playing").forEach(el=>el.classList.remove("playing"));
+    $("stepRead").textContent="— —"; $("stateRead").textContent="STOP";
+    $("genStatus").textContent="ОЖИДАНИЕ"; $("startBtn").classList.remove("green");
+    $("powerLamp").classList.remove("on"); $("powerText").textContent="ПИТАНИЕ ОТКЛЮЧЕНО";
+  }
+  function refresh(){ buildGrid(); }
+  function randomize(){
+    stop();
+    tracks.forEach(t=>pattern[t.id]=Array.from({length:16},(_,i)=>{
+      const p={kick:.22,snare:.13,hat:.48,openhat:.08,clap:.06,tom:.08}[t.id];
+      return Math.random()<p && !(t.id==="kick" && i%4===2);
+    }));
+    refresh();
+  }
+  function demo(){
+    stop();
+    const demoPattern={
+      kick:[0,3,6,8,10,12],snare:[4,12],hat:[0,2,4,6,8,10,12,14],
+      openhat:[7,15],clap:[12],tom:[11,15]
+    };
+    tracks.forEach(t=>{pattern[t.id]=Array(16).fill(false);(demoPattern[t.id]||[]).forEach(i=>pattern[t.id][i]=true)});
+    refresh();
+  }
+  function clear(){ stop(); tracks.forEach(t=>pattern[t.id]=Array(16).fill(false)); refresh(); }
+  function save(){
+    try{localStorage.setItem("ritm80-pattern",JSON.stringify(pattern));$("memoryStatus").textContent="ЗАПИСАНО";}
+    catch(e){$("memoryStatus").textContent="ОШИБКА ПАМЯТИ";}
+  }
+  function load(){
+    try{
+      const data=JSON.parse(localStorage.getItem("ritm80-pattern")||"null");
+      if(!data) {$("memoryStatus").textContent="НЕТ ЗАПИСИ";return;}
+      tracks.forEach(t=>{if(Array.isArray(data[t.id])&&data[t.id].length===16)pattern[t.id]=data[t.id].map(Boolean)});
+      stop();refresh();$("memoryStatus").textContent="ЗАГРУЖЕНО";
+    }catch(e){$("memoryStatus").textContent="ОШИБКА ЧТЕНИЯ";}
+  }
+
+  $("startBtn").addEventListener("click",start);
+  $("stopBtn").addEventListener("click",stop);
+  $("clearBtn").addEventListener("click",clear);
+  $("randomBtn").addEventListener("click",randomize);
+  $("demoBtn").addEventListener("click",demo);
+  $("saveBtn").addEventListener("click",save);
+  $("loadBtn").addEventListener("click",load);
+  $("tempo").addEventListener("input",e=>{$("tempoVal").textContent=e.target.value+" BPM";$("bpmRead").textContent=e.target.value});
+  ["swing","master","accent"].forEach(id=>$(id).addEventListener("input",e=>{
+    $(id+"Val").textContent=e.target.value+"%";
+    if(id==="master"&&masterGain)masterGain.gain.setTargetAtTime(+e.target.value/100*.72,audio.currentTime,.02);
+  }));
+  document.querySelectorAll("[data-hit]").forEach(b=>b.addEventListener("click",()=>{ensureAudio();if(audio){audio.resume();hit(b.dataset.hit,audio.currentTime,.95)}}));
+  $("tapBtn").addEventListener("click",()=>{
+    const now=performance.now();tapTimes.push(now);tapTimes=tapTimes.filter(t=>now-t<2500);
+    if(tapTimes.length>=2){
+      const gaps=tapTimes.slice(1).map((t,i)=>t-tapTimes[i]);
+      const avg=gaps.reduce((a,b)=>a+b,0)/gaps.length;
+      const bpm=Math.max(50,Math.min(200,Math.round(60000/avg)));
+      $("tempo").value=bpm;$("tempo").dispatchEvent(new Event("input"));
+    }
+  });
+  document.addEventListener("keydown",e=>{
+    if(e.repeat||/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
+    const keys={"1":"kick","2":"snare","3":"hat","4":"openhat","5":"clap","6":"tom"};
+    if(keys[e.key]){ensureAudio();if(audio){audio.resume();hit(keys[e.key],audio.currentTime,.9)}}
+    if(e.code==="Space"){e.preventDefault();playing?stop():start()}
+  });
+  buildGrid();
+})();
+</script>
+</body>
+</html>
